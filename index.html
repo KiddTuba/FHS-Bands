@@ -1,0 +1,2104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fairview Yellowjackets Tournament Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      :root {
+        /* Fairview Yellowjackets Theme Colors */
+        --primary-orange: #FF6700;
+        --light-orange: #FFF0E6;
+        --dark-black: #000000;
+        --white: #FFFFFF;
+        --text-dark: #1A1A1A;
+        --line-color: #000000;
+        
+        /* Sizing */
+        --slot-width: 140px;
+        --slot-height: 32px;
+        --line-width: 2px;
+        --col-gap: 30px;
+      }
+
+      body { background:#f8fafc; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; }
+
+      /* --- Fullscreen Mode --- */
+      .fullscreen-overlay {
+          position: fixed !important;
+          top: 0;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          width: 100vw;
+          height: 100vh;
+          z-index: 99999;
+          background-color: #f8fafc;
+          overflow-y: auto;
+          margin: 0 !important;
+          padding: 0;
+          border-radius: 0 !important;
+          display: flex;
+          flex-direction: column;
+      }
+
+      /* --- Bracket Container & Layout --- */
+      .bracket-scroll-container {
+          width: 100%;
+          overflow-x: auto;
+          text-align: center;
+          background-color: #f4f7f6;
+          flex-grow: 1; 
+      }
+
+      .bracket-wrapper {
+          position: relative;
+          padding: 40px 60px; 
+          display: inline-flex;
+          flex-direction: column;
+          align-items: center;
+          text-align: left; 
+      }
+
+      .bracket-headers {
+          display: flex;
+          justify-content: space-between;
+          width: 100%;
+          margin-bottom: 20px;
+          padding: 0 15px;
+          background-color: var(--dark-black);
+          border-radius: 5px;
+          overflow: hidden;
+          box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+      }
+
+      .bracket-headers .h-col {
+          width: var(--slot-width);
+          text-align: center;
+          font-weight: 800;
+          font-size: 0.85rem;
+          text-transform: uppercase;
+          color: var(--white);
+          padding: 10px 0;
+          background-color: var(--dark-black);
+          margin: 0 15px;
+      }
+      
+      .bracket-headers .h-col:nth-child(even) {
+          background-color: #1a1a1a;
+      }
+
+      .bracket-headers .h-col.center {
+          width: calc(var(--slot-width) * 1.5);
+          color: var(--primary-orange);
+      }
+
+      .bracket-body {
+          display: flex;
+          justify-content: center;
+          align-items: stretch;
+          position: relative;
+          min-height: 600px;
+      }
+
+      /* Watermarks */
+      .region-watermark {
+          position: absolute;
+          font-size: 5rem;
+          color: rgba(255, 103, 0, 0.08); /* Faint Orange */
+          font-weight: 900;
+          text-transform: uppercase;
+          z-index: 0;
+          transform: rotate(-45deg);
+          pointer-events: none;
+          user-select: none;
+      }
+      .wm-nocap { top: 20%; left: 10%; }
+      .wm-aura { top: 70%; left: 10%; }
+      .wm-vibe { top: 20%; right: 10%; }
+      .wm-goated { top: 70%; right: 10%; }
+
+      /* --- Columns & Connectors --- */
+      .column {
+          display: flex;
+          flex-direction: column;
+          width: var(--slot-width);
+          margin: 0 calc(var(--col-gap) / 2);
+          z-index: 1;
+      }
+
+      .center-col {
+          width: calc(var(--slot-width) * 1.5);
+          justify-content: center;
+          align-items: center;
+          margin: 0 calc(var(--col-gap) / 2);
+      }
+
+      .matchup {
+          display: flex;
+          flex-direction: column;
+          justify-content: space-around;
+          position: relative;
+          flex: 1; 
+          margin: 5px 0;
+      }
+
+      .left-side .matchup::before {
+          content: "";
+          position: absolute;
+          right: -15px;
+          top: 25%;
+          bottom: 25%;
+          width: 15px;
+          border: var(--line-width) solid var(--line-color);
+          border-left: none;
+          z-index: -1;
+      }
+      .left-side .matchup::after {
+          content: "";
+          position: absolute;
+          right: -30px;
+          top: 50%;
+          width: 15px;
+          border-top: var(--line-width) solid var(--line-color);
+          z-index: -1;
+      }
+
+      .right-side .matchup::before {
+          content: "";
+          position: absolute;
+          left: -15px;
+          top: 25%;
+          bottom: 25%;
+          width: 15px;
+          border: var(--line-width) solid var(--line-color);
+          border-right: none;
+          z-index: -1;
+      }
+      .right-side .matchup::after {
+          content: "";
+          position: absolute;
+          left: -30px;
+          top: 50%;
+          width: 15px;
+          border-top: var(--line-width) solid var(--line-color);
+          z-index: -1;
+      }
+
+      .no-lines .matchup::before, .no-lines .matchup::after {
+          display: none;
+      }
+
+      /* --- Slots & Players --- */
+      .slot-wrapper {
+          position: relative;
+          width: 100%;
+          z-index: 2;
+      }
+
+      .slot {
+          height: var(--slot-height);
+          width: 100%;
+          background-color: var(--white);
+          border: 1px solid var(--primary-orange);
+          border-radius: 4px;
+          box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+          display: flex;
+          align-items: center;
+          font-size: 0.8rem;
+          color: var(--text-dark);
+          transition: all 0.2s ease;
+          position: relative;
+          overflow: hidden;
+      }
+
+      .slot.interactable:hover {
+          background-color: var(--light-orange);
+          border-color: var(--dark-black);
+          transform: scale(1.02);
+          cursor: pointer;
+      }
+
+      .slot.winner {
+          background-color: #FFF3E0;
+          border: 2px solid #FF8C00;
+          font-weight: bold;
+      }
+
+      .player {
+          width: 100%;
+          height: 100%;
+          display: flex;
+          align-items: center;
+          padding: 0 8px;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+      }
+
+      .slot select {
+          width: 100%;
+          height: 100%;
+          border: none;
+          background: transparent;
+          font-size: 0.75rem;
+          padding: 0 4px;
+          cursor: pointer;
+          color: var(--dark-black);
+          outline: none;
+      }
+
+      /* --- Center Championship Area --- */
+      .center-area {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          width: 100%;
+      }
+
+      .championship-row {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          width: 100%;
+          position: relative;
+          margin-bottom: 10px;
+      }
+
+      .championship-row .slot-wrapper {
+          width: 45%;
+      }
+
+      .vs-text {
+          font-weight: 900;
+          color: var(--dark-black);
+          font-size: 0.9rem;
+          font-style: italic;
+      }
+
+      .champion-connector-horizontal {
+          width: 55%;
+          height: 15px;
+          border: var(--line-width) solid var(--line-color);
+          border-bottom: none;
+          border-radius: 4px 4px 0 0;
+          margin: 0 auto;
+      }
+      
+      .champion-connector-vertical {
+          width: var(--line-width);
+          height: 15px;
+          background-color: var(--line-color);
+          margin: 0 auto;
+      }
+
+      .champion-slot-wrapper {
+          width: 80%;
+          margin-top: 5px;
+          text-align: center;
+      }
+
+      .champion-slot-wrapper .slot {
+          height: calc(var(--slot-height) * 1.5);
+          font-size: 1rem;
+          font-weight: bold;
+          border: 2px solid #FF6700;
+          background-color: #FFFDF0;
+          box-shadow: 0 4px 10px rgba(255, 103, 0, 0.3);
+          justify-content: center;
+      }
+
+      .champ-label {
+          margin-top: 8px;
+          font-weight: 800;
+          font-size: 0.8rem;
+          text-transform: uppercase;
+          color: var(--dark-black);
+          letter-spacing: 1px;
+      }
+
+      /* Certificate Print Overrides */
+      @media print {
+          .no-print { display: none !important; }
+          body { background: white; margin: 0; padding: 0; }
+          .bracket-wrapper {
+              transform: scale(0.65);
+              transform-origin: top center;
+              padding: 0;
+              margin-top: -20px;
+          }
+          .bracket-headers {
+              background-color: var(--white);
+              border-bottom: 2px solid var(--dark-black);
+              box-shadow: none;
+          }
+          .bracket-headers .h-col { color: var(--dark-black); background: transparent !important; }
+          .region-watermark { opacity: 0.08; }
+          
+          @page { size: landscape; margin: 0.5cm; }
+          
+          .print-cert-only { display: flex !important; }
+          .hide-on-cert-print { display: none !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <!-- React 18 UMD + Babel for in‑browser JSX -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <script type="text/babel">
+      const { useEffect, useMemo, useRef, useState, useCallback } = React;
+
+      // ------------------------------------ Constants & Utilities ------------------------------------
+      const INSTRUMENTS = [
+        "Flute",
+        "Clarinet",
+        "Saxophone",
+        "Trumpet",
+        "Low Brass",
+        "Percussion",
+      ];
+
+      const TOURNAMENT_SIZES = [8, 16, 32, 64];
+
+      const SOUND_FILES = {
+        tournamentStart: "the-espn-sound.mp3",
+        betweenRoundsA: "nba_on_espn.mp3",
+        betweenRoundsB: "espntheme.mp3",
+        victory: "nfl-draft-chime.mp3",
+        deepRun: "he-could-go-all-the.mp3",
+      };
+
+      const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+      const todayISO = () => new Date().toISOString().slice(0, 10);
+
+      function clamp(n, min, max) {
+        if (Number.isNaN(n)) return min;
+        if (n < min) return min;
+        if (n > max) return max;
+        return n;
+      }
+
+      function parseScore(val, min = 0, max = 10) {
+        if (val === "" || val === null || val === undefined) return "";
+        const n = Number(val);
+        if (Number.isNaN(n)) return "";
+        return clamp(n, min, max);
+      }
+
+      // ------------------------------------ Persistence & Cloud Sync ------------------------------------
+      // Using a new LS_KEY to prevent conflict with the Whippet version if run locally
+      const LS_KEY = "fairview_band_tracker_v1";
+
+      function defaultState() {
+        const sections = {};
+        INSTRUMENTS.forEach((s) => (sections[s] = 0));
+
+        const chairOrders = {};
+        INSTRUMENTS.forEach((i) => (chairOrders[i] = []));
+
+        return {
+          _lastModified: Date.now(),
+          students: [],
+          chairTests: [],
+          tournaments: [],
+          sectionPoints: sections,
+          chairOrders,
+          settings: {
+            soundEnabled: true,
+            volume: 0.7,
+            betweenRoundsTheme: "betweenRoundsA",
+            clickSongKey: "betweenRoundsA",
+            bucksPerRound: 10,
+            underdogBonusPerSeed: 2,
+            awardOnBye: false,
+            autoApplyChairsOnChampion: false,
+          },
+        };
+      }
+
+      function hydrateState(raw) {
+        const d = defaultState();
+        const s = (raw && typeof raw === "object") ? raw : {};
+
+        const merged = {
+          ...d,
+          ...s,
+          sectionPoints: { ...d.sectionPoints, ...(s.sectionPoints || {}) },
+          chairOrders: { ...d.chairOrders, ...(s.chairOrders || {}) },
+          settings: { ...d.settings, ...(s.settings || {}) },
+          _lastModified: s._lastModified || Date.now()
+        };
+
+        merged.students = (merged.students || []).map((st) => ({
+          bandBucks: 0,
+          dailyGrades: {},
+          notes: "",
+          ...st,
+        }));
+
+        merged.chairTests = merged.chairTests || [];
+        merged.tournaments = merged.tournaments || [];
+
+        return merged;
+      }
+
+      function usePersistentState() {
+        const [state, setRawState] = useState(() => {
+          try {
+            const raw = localStorage.getItem(LS_KEY);
+            return hydrateState(raw ? JSON.parse(raw) : defaultState());
+          } catch (e) {
+            return defaultState();
+          }
+        });
+
+        useEffect(() => {
+            if (window.location.protocol.startsWith('http')) {
+                fetch('data.json', { cache: 'no-store' })
+                    .then(r => {
+                        if (!r.ok) throw new Error("No data.json");
+                        return r.json();
+                    })
+                    .then(cloudData => {
+                        setRawState(prev => {
+                            const localTime = prev._lastModified || 0;
+                            const cloudTime = cloudData._lastModified || 0;
+                            
+                            if (cloudTime > localTime || !prev.students.length) {
+                                return hydrateState(cloudData);
+                            }
+                            return prev;
+                        });
+                    })
+                    .catch(() => {
+                        // Silently fail
+                    });
+            }
+        }, []);
+
+        const setState = useCallback((updater) => {
+            setRawState(prev => {
+                const nextState = typeof updater === 'function' ? updater(prev) : updater;
+                const finalState = { ...nextState, _lastModified: Date.now() };
+                try {
+                    localStorage.setItem(LS_KEY, JSON.stringify(finalState));
+                } catch(e) {}
+                return finalState;
+            });
+        }, []);
+
+        return [state, setState, setRawState];
+      }
+
+      // ------------------------------------ UI Primitives ------------------------------------
+      function Button({ className = "", disabled, ...props }) {
+        return (
+          <button
+            disabled={disabled}
+            className={
+              `px-3 py-2 rounded-2xl shadow-sm border bg-white hover:bg-gray-50 active:scale-[0.99] transition ${disabled ? 'opacity-50 cursor-not-allowed' : ''} ` +
+              className
+            }
+            {...props}
+          />
+        );
+      }
+
+      function Card({ title, actions, children }) {
+        return (
+          <div className="rounded-2xl border bg-white shadow p-4 no-print">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h2 className="text-lg font-semibold">{title}</h2>
+              <div className="flex items-center gap-2">{actions}</div>
+            </div>
+            {children}
+          </div>
+        );
+      }
+
+      function Input({ className = "", ...props }) {
+        return (
+          <input
+            className={
+              "px-3 py-2 border rounded-xl w-full focus:outline-none focus:ring-2 focus:ring-orange-300 " +
+              className
+            }
+            {...props}
+          />
+        );
+      }
+
+      function Select({ className = "", ...props }) {
+        return (
+          <select
+            className={
+              "px-3 py-2 border rounded-xl w-full bg-white focus:outline-none focus:ring-2 focus:ring-orange-300 " +
+              className
+            }
+            {...props}
+          />
+        );
+      }
+
+      function Section({ title, children }) {
+        return (
+          <div className="space-y-3">
+            <h3 className="text-base font-semibold text-gray-700">{title}</h3>
+            {children}
+          </div>
+        );
+      }
+
+      function Tabs({ tabs, current, onChange }) {
+        return (
+          <div className="flex flex-wrap items-center gap-2 no-print">
+            {tabs.map((t) => (
+              <Button
+                key={t}
+                className={
+                  (current === t
+                    ? "bg-orange-600 text-white border-orange-600 hover:bg-orange-600 font-bold"
+                    : "text-gray-600") + " min-w-[8rem]"
+                }
+                onClick={() => onChange(t)}
+              >
+                {t}
+              </Button>
+            ))}
+          </div>
+        );
+      }
+
+      // Yellowjacket SVG Custom Logo
+      const LogoSVG = ({ className="h-16 w-16" }) => (
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" className={`${className} drop-shadow-md`}>
+            <defs>
+                <linearGradient id="orangeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#FFA500" stopOpacity="1" />
+                    <stop offset="100%" stopColor="#FF6700" stopOpacity="1" />
+                </linearGradient>
+            </defs>
+            <polygon points="100,10 180,50 180,150 100,190 20,150 20,50" fill="#000000"/>
+            <polygon points="100,20 170,55 170,145 100,180 30,145 30,55" fill="none" stroke="url(#orangeGrad)" strokeWidth="4"/>
+            <path d="M 100 80 C 140 20 190 40 180 90 C 160 110 120 90 100 80 Z" fill="#FFFFFF" opacity="0.9"/>
+            <path d="M 100 80 C 60 20 10 40 20 90 C 40 110 80 90 100 80 Z" fill="#FFFFFF" opacity="0.9"/>
+            <path d="M 85 100 Q 100 120 115 100 Q 120 130 100 160 Q 80 130 85 100 Z" fill="url(#orangeGrad)"/>
+            <path d="M 88 115 Q 100 125 112 115 L 109 125 Q 100 135 91 125 Z" fill="#000000"/>
+            <path d="M 94 135 Q 100 142 106 135 L 103 145 Q 100 150 97 145 Z" fill="#000000"/>
+            <ellipse cx="100" cy="85" rx="20" ry="25" fill="#000000"/>
+            <circle cx="100" cy="55" r="18" fill="url(#orangeGrad)"/>
+            <ellipse cx="90" cy="50" rx="6" ry="10" fill="#000000" transform="rotate(-20 90 50)"/>
+            <ellipse cx="110" cy="50" rx="6" ry="10" fill="#000000" transform="rotate(20 110 50)"/>
+            <circle cx="89" cy="48" r="2" fill="#FFFFFF"/>
+            <circle cx="111" cy="48" r="2" fill="#FFFFFF"/>
+            <path d="M 95 40 Q 80 20 70 25" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round"/>
+            <path d="M 105 40 Q 120 20 130 25" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round"/>
+            <text x="100" y="178" fontFamily="Impact, sans-serif" fontSize="18" fill="#FFFFFF" textAnchor="middle" letterSpacing="1">YELLOWJACKETS</text>
+        </svg>
+      );
+
+      // ------------------------------------ Audio ------------------------------------
+      function useAudioBank(settings = {}) {
+        const audioRef = useRef(null);
+
+        useEffect(() => {
+          if (audioRef.current) return;
+          const make = (src) => {
+            const a = new Audio(src);
+            a.preload = "auto";
+            return a;
+          };
+          audioRef.current = {
+            tournamentStart: make(SOUND_FILES.tournamentStart),
+            betweenRoundsA: make(SOUND_FILES.betweenRoundsA),
+            betweenRoundsB: make(SOUND_FILES.betweenRoundsB),
+            victory: make(SOUND_FILES.victory),
+            deepRun: make(SOUND_FILES.deepRun),
+          };
+        }, []);
+
+        useEffect(() => {
+          const vol = clamp(Number(settings?.volume ?? 0.7), 0, 1);
+          Object.values(audioRef.current || {}).forEach((a) => {
+            if (a) a.volume = vol;
+          });
+        }, [settings?.volume]);
+
+        function play(key) {
+          if (!settings?.soundEnabled) return;
+          const a = audioRef.current?.[key];
+          if (!a) return;
+          try {
+            a.pause();
+            a.currentTime = 0;
+            a.play();
+          } catch (_) {}
+        }
+
+        return { play };
+      }
+
+      // ------------------------------------ Students ------------------------------------
+      function StudentsManager({ state, setState }) {
+        const [filterInstrument, setFilterInstrument] = useState("");
+        const [q, setQ] = useState("");
+        const [newStudent, setNewStudent] = useState({ name: "", instrument: INSTRUMENTS[0] });
+
+        const { play: playSound } = useAudioBank(state.settings);
+
+        const students = useMemo(() => {
+          let arr = state.students;
+          if (filterInstrument) arr = arr.filter((s) => s.instrument === filterInstrument);
+          if (q.trim()) {
+            const qq = q.trim().toLowerCase();
+            arr = arr.filter((s) => s.name.toLowerCase().includes(qq));
+          }
+          return [...arr].sort((a, b) => a.name.localeCompare(b.name));
+        }, [state.students, filterInstrument, q]);
+
+        function addStudent() {
+          if (!newStudent.name.trim()) return;
+          const s = {
+            id: uid(),
+            name: newStudent.name.trim(),
+            instrument: newStudent.instrument,
+            bandBucks: 0,
+            dailyGrades: {},
+            notes: "",
+          };
+          setState((prev) => ({ ...prev, students: [...prev.students, s] }));
+          setNewStudent({ name: "", instrument: INSTRUMENTS[0] });
+        }
+
+        function removeStudent(id) {
+          if (!confirm("Remove this student?")) return;
+          setState((prev) => ({
+            ...prev,
+            students: prev.students.filter((s) => s.id !== id),
+            chairTests: prev.chairTests.map((t) => {
+              const { [id]: _removed, ...rest } = t.scores || {};
+              return { ...t, scores: rest };
+            }),
+          }));
+        }
+
+        function setBandBucks(id, delta) {
+          setState((prev) => ({
+            ...prev,
+            students: prev.students.map((s) =>
+              s.id === id ? { ...s, bandBucks: Math.max(0, (s.bandBucks || 0) + delta) } : s
+            ),
+          }));
+        }
+
+        function updateStudentInstrument(id, newInstrument) {
+          setState((prev) => {
+            const students = (prev.students || []).map((s) =>
+              s.id === id ? { ...s, instrument: newInstrument } : s
+            );
+            const chairOrders = { ...(prev.chairOrders || {}) };
+            INSTRUMENTS.forEach((inst) => {
+              chairOrders[inst] = (chairOrders[inst] || []).filter((x) => x !== id);
+            });
+            chairOrders[newInstrument] = [...(chairOrders[newInstrument] || []), id];
+            return { ...prev, students, chairOrders };
+          });
+        }
+
+        function updateStudentName(id, newName) {
+          setState((prev) => ({
+            ...prev,
+            students: (prev.students || []).map((s) =>
+              s.id === id ? { ...s, name: newName } : s
+            ),
+          }));
+        }
+
+        return (
+          <Card
+            title="Students"
+            actions={
+              <div className="flex gap-2">
+                <Select value={filterInstrument} onChange={(e) => setFilterInstrument(e.target.value)}>
+                  <option value="">All Instruments</option>
+                  {INSTRUMENTS.map((i) => (
+                    <option key={i} value={i}>{i}</option>
+                  ))}
+                </Select>
+                <Input placeholder="Search name…" value={q} onChange={(e) => setQ(e.target.value)} />
+              </div>
+            }
+          >
+            <Section title="Add Student">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                <Input
+                  placeholder="Student name"
+                  value={newStudent.name}
+                  onChange={(e) => setNewStudent((s) => ({ ...s, name: e.target.value }))}
+                />
+                <Select
+                  value={newStudent.instrument}
+                  onChange={(e) => setNewStudent((s) => ({ ...s, instrument: e.target.value }))}
+                >
+                  {INSTRUMENTS.map((i) => (
+                    <option key={i} value={i}>{i}</option>
+                  ))}
+                </Select>
+                <Button onClick={addStudent} className="bg-orange-600 text-white border-orange-600 hover:bg-orange-700">Add</Button>
+              </div>
+            </Section>
+
+            <div className="mt-4 overflow-x-auto">
+              <table className="min-w-full text-sm">
+                <thead>
+                  <tr className="text-left text-gray-600">
+                    <th className="py-2 pr-4">Name</th>
+                    <th className="py-2 pr-4">Instrument</th>
+                    <th className="py-2 pr-4">Band Bucks</th>
+                    <th className="py-2 pr-4">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {students.map((s) => (
+                    <tr key={s.id} className="border-t">
+                      <td className="py-2 pr-4 font-medium">
+                        <input
+                          className="px-2 py-1 border border-transparent rounded hover:border-gray-300 focus:border-orange-500 focus:outline-none w-32 md:w-48 bg-transparent transition-colors"
+                          value={s.name}
+                          onChange={(e) => updateStudentName(s.id, e.target.value)}
+                        />
+                        <div 
+                          className="text-xs text-orange-600 mt-1 ml-2 cursor-pointer hover:underline"
+                          onClick={() => playSound(state.settings?.clickSongKey || "betweenRoundsA")}
+                        >
+                          🎵 Play Walk-up Song
+                        </div>
+                      </td>
+                      <td className="py-2 pr-4">
+                        <Select
+                          value={s.instrument}
+                          onChange={(e) => updateStudentInstrument(s.id, e.target.value)}
+                        >
+                          {INSTRUMENTS.map((i) => (
+                            <option key={i} value={i}>{i}</option>
+                          ))}
+                        </Select>
+                      </td>
+                      <td className="py-2 pr-4">{s.bandBucks || 0}</td>
+                      <td className="py-2 pr-4">
+                        <div className="flex gap-2">
+                          <Button onClick={() => setBandBucks(s.id, +1)}>+1 Buck</Button>
+                          <Button onClick={() => setBandBucks(s.id, +5)}>+5</Button>
+                          <Button onClick={() => setBandBucks(s.id, -1)}>-1</Button>
+                          <Button className="border-red-600 text-red-700 hover:bg-red-50" onClick={() => removeStudent(s.id)}>Remove</Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                  {students.length === 0 && (
+                    <tr><td className="py-3 text-gray-500" colSpan={4}>No students yet. Add some above.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        );
+      }
+
+      // ------------------------------------ Daily Grades (0–200) ------------------------------------
+      function DailyGrades({ state, setState }) {
+        const [date, setDate] = useState(todayISO());
+        const students = [...state.students].sort((a, b) => a.name.localeCompare(b.name));
+
+        function setGrade(studentId, val) {
+          let n = Number(val);
+          if (Number.isNaN(n)) return;
+          n = clamp(n, 0, 200);
+          setState((prev) => ({
+            ...prev,
+            students: prev.students.map((s) =>
+              s.id === studentId ? { ...s, dailyGrades: { ...(s.dailyGrades || {}), [date]: n } } : s
+            ),
+          }));
+        }
+
+        return (
+          <Card title="Daily Grades (out of 200)" actions={<Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />}>
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-sm">
+                <thead>
+                  <tr className="text-left text-gray-600">
+                    <th className="py-2 pr-4">Name</th>
+                    <th className="py-2 pr-4">Instrument</th>
+                    <th className="py-2 pr-4">Grade ({date})</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {students.map((s) => (
+                    <tr key={s.id} className="border-t">
+                      <td className="py-2 pr-4 font-medium">{s.name}</td>
+                      <td className="py-2 pr-4">{s.instrument}</td>
+                      <td className="py-2 pr-4">
+                        <Input
+                          type="number" step="1" min="0" max="200"
+                          value={(s.dailyGrades && s.dailyGrades[date]) ?? ""}
+                          onChange={(e) => setGrade(s.id, e.target.value)}
+                          className="max-w-[8rem]"
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        );
+      }
+
+      // ------------------------------------ Chair Tests ------------------------------------
+      function ChairTests({ state, setState }) {
+        const [name, setName] = useState("");
+        const [date, setDate] = useState(todayISO());
+        const studentsByInstrument = useMemo(() => {
+          const map = {};
+          INSTRUMENTS.forEach((i) => (map[i] = []));
+          state.students.forEach((s) => map[s.instrument]?.push(s));
+          Object.values(map).forEach((arr) => arr.sort((a, b) => a.name.localeCompare(b.name)));
+          return map;
+        }, [state.students]);
+
+        const activeTests = (state.chairTests || []).filter(t => !t.isArchived);
+
+        function createTest() {
+          if (!name.trim()) return;
+          setState((prev) => ({
+            ...prev,
+            chairTests: [...prev.chairTests, { id: uid(), name: name.trim(), date, scores: {}, isArchived: false }],
+          }));
+          setName("");
+          setDate(todayISO());
+        }
+
+        function setScore(testId, studentId, value) {
+          const score = parseScore(value, 0, 10);
+          setState((prev) => ({
+            ...prev,
+            chairTests: prev.chairTests.map((t) =>
+              t.id === testId ? { ...t, scores: { ...(t.scores || {}), [studentId]: score } } : t
+            ),
+          }));
+        }
+
+        function archiveTest(id) {
+          if (!confirm("Send this test to the Archives?")) return;
+          setState(prev => ({
+              ...prev,
+              chairTests: prev.chairTests.map(t => t.id === id ? { ...t, isArchived: true } : t)
+          }));
+        }
+
+        function deleteTest(id) {
+          if (!confirm("Delete this chair test permanently?")) return;
+          setState((prev) => ({ ...prev, chairTests: prev.chairTests.filter((t) => t.id !== id) }));
+        }
+
+        return (
+          <div className="space-y-4">
+            <Card title="Create Chair Test" actions={null}>
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
+                <Input placeholder="Test name (e.g., Oct 21 Chair Test)" value={name} onChange={(e) => setName(e.target.value)} />
+                <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+                <Button onClick={createTest} className="bg-orange-600 text-white border-orange-600 md:col-span-2 hover:bg-orange-700">Create Test</Button>
+              </div>
+            </Card>
+
+            {activeTests.map((t) => (
+              <Card
+                key={t.id}
+                title={`${t.name} — ${t.date}`}
+                actions={
+                  <div className="flex gap-2">
+                      <Button className="border-yellow-600 text-yellow-700 hover:bg-yellow-50" onClick={() => archiveTest(t.id)}>Archive</Button>
+                      <Button className="border-red-600 text-red-700 hover:bg-red-50" onClick={() => deleteTest(t.id)}>Delete</Button>
+                  </div>
+                }
+              >
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <Section title="Enter Scores (0–10, decimals OK)">
+                    <div className="space-y-4">
+                      {INSTRUMENTS.map((inst) => (
+                        <div key={inst} className="border rounded-xl p-3">
+                          <div className="font-semibold mb-2">{inst}</div>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                            {(studentsByInstrument[inst] || []).map((s) => (
+                              <div key={s.id} className="flex items-center gap-2">
+                                <div className="w-40 truncate">{s.name}</div>
+                                <Input
+                                  type="number" step="0.1" min="0" max="10"
+                                  value={t.scores?.[s.id] ?? ""}
+                                  onChange={(e) => setScore(t.id, s.id, e.target.value)}
+                                  className="max-w-[7rem]"
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </Section>
+                </div>
+              </Card>
+            ))}
+            {activeTests.length === 0 && <p className="text-gray-500 italic">No active chair tests. Create one above.</p>}
+          </div>
+        );
+      }
+
+      // ------------------------------------ Chairs Manager (Admin) ------------------------------------
+      function ChairsManager({ state, setState }) {
+        const [selectedTestId, setSelectedTestId] = useState("");
+        const [selectedTourneyId, setSelectedTourneyId] = useState("");
+
+        const tests = (state.chairTests || []).filter(t => !t.isArchived);
+        const tourneys = (state.tournaments || []).filter(t => !t.isArchived && t.testId === selectedTestId);
+
+        useEffect(() => {
+            if (!selectedTestId && tests.length > 0) setSelectedTestId(tests[0].id);
+        }, [tests]);
+
+        function handleGenerate() {
+            if (!selectedTestId) {
+                alert("Please select a Base Chair Test first.");
+                return;
+            }
+            
+            const test = state.chairTests.find(t => t.id === selectedTestId);
+            const tourney = state.tournaments.find(t => t.id === selectedTourneyId);
+            
+            const newOrders = {};
+            INSTRUMENTS.forEach(inst => {
+                const instStudents = state.students.filter(s => s.instrument === inst);
+                let rankedIds = [];
+                
+                if (!tourney) {
+                    // Score only
+                    rankedIds = instStudents
+                        .map(s => ({ id: s.id, score: Number(test?.scores?.[s.id] || 0) }))
+                        .sort((a,b) => b.score - a.score)
+                        .map(x => x.id);
+                } else {
+                    // Tournament Reach + Random Tiebreaker + Score for non-participants
+                    const roundReached = {};
+                    tourney.bracket.rounds.forEach((round, rIdx) => {
+                        round.matches.forEach(m => {
+                            if (m.p1Id) roundReached[m.p1Id] = rIdx;
+                            if (m.p2Id) roundReached[m.p2Id] = rIdx;
+                            if (m.winnerId) roundReached[m.winnerId] = rIdx + 1; 
+                        });
+                    });
+                    
+                    const tourneyPlayers = instStudents.filter(s => roundReached[s.id] !== undefined);
+                    const nonTourney = instStudents.filter(s => roundReached[s.id] === undefined);
+                    
+                    // Sort tournament players
+                    tourneyPlayers.sort((a,b) => {
+                        if (roundReached[b.id] !== roundReached[a.id]) {
+                            return roundReached[b.id] - roundReached[a.id];
+                        }
+                        // Luck of the draw for ties!
+                        return Math.random() - 0.5;
+                    });
+                    
+                    // Sort non-tournament players by score
+                    nonTourney.sort((a,b) => Number(test?.scores?.[b.id] || 0) - Number(test?.scores?.[a.id] || 0));
+                    
+                    rankedIds = [...tourneyPlayers.map(s=>s.id), ...nonTourney.map(s=>s.id)];
+                }
+                newOrders[inst] = rankedIds;
+            });
+            
+            setState(prev => ({ ...prev, chairOrders: newOrders }));
+        }
+
+        function moveChair(inst, index, direction) {
+            setState(prev => {
+                const arr = [...(prev.chairOrders[inst] || [])];
+                if (direction === 'up' && index > 0) {
+                    [arr[index-1], arr[index]] = [arr[index], arr[index-1]];
+                } else if (direction === 'down' && index < arr.length - 1) {
+                    [arr[index+1], arr[index]] = [arr[index], arr[index+1]];
+                }
+                return { ...prev, chairOrders: { ...prev.chairOrders, [inst]: arr } };
+            });
+        }
+
+        return (
+           <div className="space-y-6">
+               <Card title="Auto-Generate Chair Order">
+                   <div className="flex flex-col md:flex-row gap-4 items-end">
+                       <div className="w-full">
+                           <label className="block text-sm font-bold text-[#000000] mb-1">Base Chair Test</label>
+                           <Select value={selectedTestId} onChange={(e) => { setSelectedTestId(e.target.value); setSelectedTourneyId(""); }}>
+                               <option value="">-- Select Test --</option>
+                               {tests.map(t => <option key={t.id} value={t.id}>{t.name} ({t.date})</option>)}
+                           </Select>
+                       </div>
+                       <div className="w-full">
+                           <label className="block text-sm font-bold text-[#000000] mb-1">Associated Tournament (Optional)</label>
+                           <Select value={selectedTourneyId} onChange={(e) => setSelectedTourneyId(e.target.value)}>
+                               <option value="">-- No Tournament (Score Only) --</option>
+                               {tourneys.map(t => <option key={t.id} value={t.id}>{t.name} ({t.date})</option>)}
+                           </Select>
+                       </div>
+                       <Button onClick={handleGenerate} className="bg-black text-white font-bold whitespace-nowrap px-6 hover:bg-gray-800 border-black">⚡ Auto-Generate</Button>
+                   </div>
+                   <p className="text-xs text-gray-500 mt-3">
+                       <strong>Logic:</strong> Tournament participants rank highest (based on furthest round reached). Ties (knocked out in the same round) are decided by a random draw. Non-participants are placed underneath, ordered by their Base Chair Test score.
+                   </p>
+               </Card>
+
+               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-6">
+                    {INSTRUMENTS.map(inst => {
+                        const order = state.chairOrders[inst] || [];
+                        return (
+                            <div key={inst} className="border rounded-xl p-4 bg-white shadow-sm border-t-4 border-t-orange-500">
+                                <h3 className="font-black text-[#000000] text-xl mb-3 border-b pb-2 uppercase tracking-wide">{inst}</h3>
+                                {order.length === 0 ? <p className="text-gray-400 italic text-sm">No chairs set.</p> : (
+                                    <div className="flex flex-col gap-2">
+                                        {order.map((id, idx) => {
+                                            const s = state.students.find(x => x.id === id);
+                                            if (!s) return null;
+                                            return (
+                                                <div key={id} className="flex justify-between items-center bg-gray-50 p-2 rounded border hover:bg-gray-100 transition">
+                                                    <div className="flex items-center gap-3">
+                                                        <span className="font-black text-gray-400 w-8 text-right text-lg">#{idx+1}</span>
+                                                        <span className="font-bold text-[#000000]">{s.name}</span>
+                                                    </div>
+                                                    <div className="flex gap-1 no-print">
+                                                        <Button onClick={() => moveChair(inst, idx, 'up')} disabled={idx === 0} className="px-2 py-1 text-xs bg-white text-gray-600">▲</Button>
+                                                        <Button onClick={() => moveChair(inst, idx, 'down')} disabled={idx === order.length - 1} className="px-2 py-1 text-xs bg-white text-gray-600">▼</Button>
+                                                    </div>
+                                                </div>
+                                            )
+                                        })}
+                                    </div>
+                                )}
+                            </div>
+                        )
+                    })}
+                </div>
+           </div>
+        );
+      }
+
+      // ------------------------------------ Public Chairs View ------------------------------------
+      function PublicChairs({ state }) {
+          return (
+              <div className="space-y-6">
+                  <div className="w-full bg-gradient-to-r from-[#000000] to-[#1a1a1a] text-white p-6 rounded-2xl shadow-lg border-b-4 border-orange-500 flex flex-col items-center justify-center text-center">
+                      <h1 className="text-4xl italic font-black uppercase tracking-wider text-shadow-md mb-2 text-orange-500">Official Chair Order</h1>
+                      <p className="text-white font-bold tracking-wide uppercase text-sm">Fairview Yellowjackets Rankings</p>
+                  </div>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {INSTRUMENTS.map(inst => {
+                        const order = state.chairOrders[inst] || [];
+                        if (order.length === 0) return null;
+                        
+                        return (
+                            <div key={inst} className="bg-white rounded-xl shadow-md border-2 border-black overflow-hidden">
+                                <div className="bg-black text-white p-3 text-center">
+                                    <h3 className="text-xl font-black uppercase tracking-widest text-orange-500">{inst}</h3>
+                                </div>
+                                <div className="p-0">
+                                    {order.map((id, idx) => {
+                                        const s = state.students.find(x => x.id === id);
+                                        if (!s) return null;
+                                        return (
+                                            <div key={id} className={`flex items-center px-4 py-3 border-b last:border-b-0 ${idx === 0 ? 'bg-[#FFFDF0] font-black' : 'bg-white font-bold text-gray-700'}`}>
+                                                <div className={`w-10 text-right mr-4 ${idx===0 ? 'text-orange-600 text-xl' : 'text-gray-400'}`}>
+                                                    #{idx+1}
+                                                </div>
+                                                <div className="text-lg uppercase tracking-wide">
+                                                    {s.name}
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        )
+                    })}
+                  </div>
+              </div>
+          )
+      }
+
+      // ------------------------------------ Archives ------------------------------------
+      function Archives({ state, setState }) {
+          const archivedTests = (state.chairTests || []).filter(t => t.isArchived);
+          const archivedTournaments = (state.tournaments || []).filter(t => t.isArchived);
+
+          function restoreTest(id) {
+              setState(prev => ({ ...prev, chairTests: prev.chairTests.map(t => t.id === id ? { ...t, isArchived: false } : t) }));
+          }
+          function deleteTest(id) {
+              if(!confirm("Permanently delete?")) return;
+              setState(prev => ({ ...prev, chairTests: prev.chairTests.filter(t => t.id !== id) }));
+          }
+
+          function restoreTournament(id) {
+              setState(prev => ({ ...prev, tournaments: prev.tournaments.map(t => t.id === id ? { ...t, isArchived: false } : t) }));
+          }
+          function deleteTournament(id) {
+              if(!confirm("Permanently delete?")) return;
+              setState(prev => ({ ...prev, tournaments: prev.tournaments.filter(t => t.id !== id) }));
+          }
+
+          return (
+              <div className="space-y-6">
+                  <Card title="Archived Tournaments">
+                      {archivedTournaments.length === 0 && <p className="text-sm text-gray-500">No archived tournaments.</p>}
+                      <div className="space-y-2">
+                          {archivedTournaments.map(t => (
+                              <div key={t.id} className="flex justify-between items-center p-3 border rounded">
+                                  <div>
+                                      <div className="font-bold text-gray-800">{t.name}</div>
+                                      <div className="text-xs text-gray-500">{t.date} • {t.size}-Seed • Champion: {t.championName || 'None'}</div>
+                                  </div>
+                                  <div className="flex gap-2">
+                                      <Button onClick={() => restoreTournament(t.id)} className="text-orange-600">Restore</Button>
+                                      <Button onClick={() => deleteTournament(t.id)} className="text-red-600 border-red-200">Delete</Button>
+                                  </div>
+                              </div>
+                          ))}
+                      </div>
+                  </Card>
+
+                  <Card title="Archived Chair Tests">
+                      {archivedTests.length === 0 && <p className="text-sm text-gray-500">No archived chair tests.</p>}
+                      <div className="space-y-2">
+                          {archivedTests.map(t => (
+                              <div key={t.id} className="flex justify-between items-center p-3 border rounded">
+                                  <div>
+                                      <div className="font-bold text-gray-800">{t.name}</div>
+                                      <div className="text-xs text-gray-500">{t.date}</div>
+                                  </div>
+                                  <div className="flex gap-2">
+                                      <Button onClick={() => restoreTest(t.id)} className="text-orange-600">Restore</Button>
+                                      <Button onClick={() => deleteTest(t.id)} className="text-red-600 border-red-200">Delete</Button>
+                                  </div>
+                              </div>
+                          ))}
+                      </div>
+                  </Card>
+              </div>
+          )
+      }
+
+      // ------------------------------------ Hall of Champions ------------------------------------
+      function HallOfChampions({ state, onPrintCert }) {
+          const champs = {};
+          let currentDefendingChampion = null;
+          let latestDate = "";
+          
+          (state.tournaments || []).forEach(t => {
+              let cName = t.championName;
+              if (!cName && t.championId) cName = state.students.find(s => s.id === t.championId)?.name || "Unknown";
+
+              if (cName && cName !== "Unknown") {
+                  if (!champs[cName]) {
+                      champs[cName] = { name: cName, wins: 0, defenses: -1, titles: [] };
+                  }
+                  champs[cName].wins += 1;
+                  champs[cName].defenses += 1;
+                  champs[cName].titles.push({ tournamentName: t.name, date: t.date });
+                  
+                  if (!t.isArchived && t.date >= latestDate) {
+                      latestDate = t.date;
+                      currentDefendingChampion = cName;
+                  }
+              }
+          });
+
+          const sortedChamps = Object.values(champs).sort((a,b) => b.wins - a.wins);
+
+          return (
+              <div className="space-y-6">
+                  <div className="w-full bg-gradient-to-r from-orange-600 via-orange-400 to-orange-600 text-dark-black p-6 rounded-2xl shadow-lg border-4 border-black flex items-center justify-center gap-6">
+                      <div className="text-6xl drop-shadow-md">🏆</div>
+                      <div className="text-center text-black">
+                          <h1 className="text-4xl italic font-black uppercase tracking-wider text-shadow-md">Hall of Champions</h1>
+                          <p className="font-bold tracking-wide uppercase text-sm mt-1">The All-Time Greats of the Yellowjackets</p>
+                      </div>
+                      <div className="text-6xl drop-shadow-md">🏆</div>
+                  </div>
+
+                  {currentDefendingChampion && (
+                      <div className="text-center bg-black text-white p-4 rounded-xl shadow-md border-2 border-orange-500 max-w-2xl mx-auto">
+                          <p className="text-orange-500 font-bold uppercase tracking-widest text-xs mb-1">Current Defending Champion</p>
+                          <h2 className="text-3xl font-black italic">{currentDefendingChampion}</h2>
+                      </div>
+                  )}
+
+                  {sortedChamps.length === 0 ? (
+                      <Card title="Empty Pantheon">
+                          <p className="text-gray-500 text-center py-10">The history books are empty. Await the crowning of the first Champion.</p>
+                      </Card>
+                  ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                          {sortedChamps.map((c, i) => (
+                              <div key={c.name} className="relative bg-white border-2 border-black rounded-xl overflow-hidden shadow-md flex flex-col h-full">
+                                  {i === 0 && <div className="absolute top-0 right-0 bg-orange-500 text-white font-black text-xs px-2 py-1 rounded-bl-lg border-l border-b border-black z-10">#1 All-Time</div>}
+                                  <div className="bg-black text-white p-3 text-center">
+                                      <h3 className="text-xl font-black uppercase text-orange-500">{c.name}</h3>
+                                  </div>
+                                  <div className="p-4 bg-gradient-to-b from-[#f4f7f6] to-white flex-grow">
+                                      <div className="flex justify-between text-sm border-b pb-2 mb-2 font-bold text-gray-700">
+                                          <span>Championships: <span className="text-black text-lg">{c.wins}</span></span>
+                                          <span>Defenses: <span className="text-black text-lg">{Math.max(0, c.defenses)}</span></span>
+                                      </div>
+                                      <div className="text-xs text-gray-500 uppercase font-bold mb-2">Titles Held:</div>
+                                      <ul className="text-sm flex flex-col gap-2">
+                                          {c.titles.map((tInfo, idx) => (
+                                              <li key={idx} className="flex justify-between items-center bg-gray-50 border p-2 rounded text-black font-bold border-l-4 border-l-orange-500">
+                                                  <span>{tInfo.tournamentName} <span className="text-gray-500 font-normal text-xs ml-1">({tInfo.date})</span></span>
+                                                  <button 
+                                                      onClick={() => onPrintCert({ champName: c.name, date: tInfo.date, tournamentName: tInfo.tournamentName })} 
+                                                      className="text-lg hover:scale-110 active:scale-95 transition-transform no-print"
+                                                      title="Print Certificate for this specific win"
+                                                  >
+                                                      🖨️
+                                                  </button>
+                                              </li>
+                                          ))}
+                                      </ul>
+                                  </div>
+                              </div>
+                          ))}
+                      </div>
+                  )}
+              </div>
+          );
+      }
+
+      // ------------------------------------ Certificate View ------------------------------------
+      function CertificateView({ data, onCancel }) {
+          return (
+              <div className="fixed inset-0 z-[100000] bg-gray-200 overflow-y-auto print-cert-only flex justify-center p-8 no-print-bg">
+                  <div className="relative w-[11in] h-[8.5in] bg-white shadow-2xl flex flex-col items-center justify-center p-16 text-center border-[20px] border-double border-black mx-auto print:shadow-none print:w-full print:h-full print:border-[16px] print:m-0 print:p-12">
+                      
+                      <div className="absolute top-6 right-6 no-print flex gap-2">
+                          <Button onClick={onCancel} className="bg-gray-200 text-gray-800 font-bold border-gray-400">⬅ Back to Hall</Button>
+                          <Button onClick={() => window.print()} className="bg-orange-600 text-white font-bold border-orange-700 shadow-lg hover:bg-orange-700">🖨️ Print Now</Button>
+                      </div>
+
+                      <LogoSVG className="h-28 w-28 mb-6" />
+                      
+                      <h1 className="text-5xl font-black uppercase text-black tracking-widest mb-4 font-serif">Official Certificate of Championship</h1>
+                      <h2 className="text-3xl italic text-gray-600 mb-12">Fairview Yellowjackets Band</h2>
+                      
+                      <p className="text-2xl mb-4 italic text-gray-800">This certifies that</p>
+                      
+                      <div className="text-7xl font-black text-orange-600 border-b-4 border-orange-600 pb-2 mb-10 px-16 inline-block">
+                          {data.champName}
+                      </div>
+                      
+                      <p className="text-xl max-w-3xl mb-16 text-gray-700 leading-relaxed">
+                          Has demonstrated unparalleled musical mastery, exceptional skill, and fierce competitive spirit to triumph over all challengers and claim the ultimate title of <strong>Champion</strong> in the <strong>{data.tournamentName}</strong>.
+                      </p>
+                      
+                      <div className="flex justify-between w-full max-w-4xl px-12 mt-auto">
+                          <div className="flex flex-col items-center">
+                              <div className="w-72 border-b-2 border-black mb-2"></div>
+                              <span className="text-xl font-bold uppercase text-gray-800 tracking-wider">Director's Signature</span>
+                          </div>
+                          <div className="flex flex-col items-center">
+                              <div className="text-2xl font-bold border-b-2 border-black mb-2 px-12 py-1">{data.date}</div>
+                              <span className="text-xl font-bold uppercase text-gray-800 tracking-wider">Date Awarded</span>
+                          </div>
+                      </div>
+                  </div>
+              </div>
+          );
+      }
+
+
+      // ------------------------------------ Visual ESPN Bracket Component ------------------------------------
+
+      function seededSlotOrder(size) {
+        const slots = [];
+        for (let i = 1; i <= size / 2; i++) {
+          slots.push(i);
+          slots.push(size - i + 1);
+        }
+        return slots; 
+      }
+
+      function roundLabel(participants) {
+        if (participants === 2) return "Championship Round";
+        if (participants === 4) return "The Final Four";
+        if (participants === 8) return "Elite Eight";
+        if (participants === 16) return "Sweet 16";
+        if (participants === 32) return "Round of 32";
+        if (participants === 64) return "Opening Round";
+        return `Round of ${participants}`;
+      }
+
+      function BracketView({ tournament, students, onSetWinner, onUpdatePlayer, readOnly }) {
+          const { bracket, seedsById } = tournament;
+          const rounds = bracket.rounds;
+          const numRounds = rounds.length;
+
+          const nameOf = (id) => students.find((s) => s.id === id)?.name || "—";
+          const seedOf = (id) => (id ? (seedsById?.[id] ?? "") : "");
+
+          const currentIdsInR1 = new Set();
+          rounds[0]?.matches.forEach(m => {
+              if (m.p1Id) currentIdsInR1.add(m.p1Id);
+              if (m.p2Id) currentIdsInR1.add(m.p2Id);
+          });
+          const availableStudents = students
+            .filter(s => !currentIdsInR1.has(s.id))
+            .sort((a,b) => a.name.localeCompare(b.name));
+
+          const leftCols = [];
+          const rightCols = [];
+
+          for (let r = 0; r < numRounds - 1; r++) {
+              const matches = rounds[r].matches;
+              const half = matches.length / 2;
+              leftCols.push({ roundIdx: r, label: rounds[r].name, matches: matches.slice(0, half) });
+              rightCols.push({ roundIdx: r, label: rounds[r].name, matches: matches.slice(half) });
+          }
+          rightCols.reverse();
+
+          const finalMatch = rounds[numRounds - 1]?.matches[0];
+          const championId = tournament.championId;
+
+          function renderSlot(match, playerId, isWinner, slotKey, roundIdx) {
+              const seed = seedOf(playerId);
+              const isActive = playerId && !match.winnerId && !readOnly;
+              const isRound1 = roundIdx === 0;
+              const classes = `slot ${isActive ? 'interactable' : ''} ${isWinner ? 'winner' : ''}`;
+              
+              return (
+                  <div className="slot-wrapper">
+                      <div className={classes} onClick={() => isActive && onSetWinner(match.id, playerId)}>
+                          {playerId ? (
+                              <div className="player group flex justify-between items-center w-full">
+                                  <span className="truncate">
+                                      {seed && <span className="text-xs text-gray-500 mr-1 font-normal">#{seed}</span>}
+                                      {nameOf(playerId)}
+                                  </span>
+                                  {isRound1 && !match.winnerId && !readOnly && (
+                                      <button 
+                                          onClick={(e) => { e.stopPropagation(); onUpdatePlayer(match.id, slotKey, null); }} 
+                                          className="hidden group-hover:block text-red-500 font-bold px-1 hover:text-red-700 bg-white/80 rounded"
+                                          title="Remove Player"
+                                      >×</button>
+                                  )}
+                              </div>
+                          ) : (
+                              isRound1 && !readOnly ? (
+                                  <select 
+                                      className="w-full h-full text-xs bg-transparent outline-none px-1 cursor-pointer text-gray-600"
+                                      onChange={(e) => onUpdatePlayer(match.id, slotKey, e.target.value)}
+                                      onClick={(e) => e.stopPropagation()}
+                                      value=""
+                                  >
+                                      <option value="" disabled hidden>+ Add Player</option>
+                                      <option value="">-- Leave Empty --</option>
+                                      {availableStudents.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                                  </select>
+                              ) : (
+                                  <div className="player text-gray-400 italic">TBD</div>
+                              )
+                          )}
+                      </div>
+                  </div>
+              );
+          }
+
+          return (
+              <div className="bracket-wrapper">
+                  <div className="bracket-headers">
+                      {leftCols.map((c, i) => <div key={`lh-${i}`} className="h-col">{c.label}</div>)}
+                      <div className="h-col center">Championship Round</div>
+                      {rightCols.map((c, i) => <div key={`rh-${i}`} className="h-col">{c.label}</div>)}
+                  </div>
+
+                  <div className="bracket-body relative mt-6">
+                      <div className="region-watermark wm-nocap">No Cap</div>
+                      <div className="region-watermark wm-aura">Aura</div>
+                      <div className="region-watermark wm-vibe">Vibe Check</div>
+                      <div className="region-watermark wm-goated">Goated</div>
+
+                      {leftCols.map((col, cIdx) => (
+                          <div key={`lcol-${cIdx}`} className={`column left-side ${cIdx === leftCols.length - 1 ? 'no-lines' : ''}`}>
+                              {col.matches.map((m, mIdx) => (
+                                  <div key={m.id} className="matchup">
+                                      {renderSlot(m, m.p1Id, m.winnerId === m.p1Id, 'p1Id', col.roundIdx)}
+                                      {renderSlot(m, m.p2Id, m.winnerId === m.p2Id, 'p2Id', col.roundIdx)}
+                                  </div>
+                              ))}
+                          </div>
+                      ))}
+
+                      <div className="column center-col">
+                          {finalMatch && (
+                            <div className="center-area mt-16">
+                                <div className="championship-row">
+                                    {renderSlot(finalMatch, finalMatch.p1Id, finalMatch.winnerId === finalMatch.p1Id, 'p1Id', numRounds - 1)}
+                                    <div className="vs-text">VS</div>
+                                    {renderSlot(finalMatch, finalMatch.p2Id, finalMatch.winnerId === finalMatch.p2Id, 'p2Id', numRounds - 1)}
+                                </div>
+                                <div className="champion-connector-horizontal"></div>
+                                <div className="champion-connector-vertical"></div>
+                                <div className="champion-slot-wrapper">
+                                    <div className="slot">
+                                        {championId ? (tournament.championName || nameOf(championId)) : ""}
+                                    </div>
+                                    <div className="champ-label">🏆 Championship Belt Winner 🏆</div>
+                                </div>
+                            </div>
+                          )}
+                      </div>
+
+                      {rightCols.map((col, cIdx) => (
+                          <div key={`rcol-${cIdx}`} className={`column right-side ${cIdx === 0 ? 'no-lines' : ''}`}>
+                              {col.matches.map((m, mIdx) => (
+                                  <div key={m.id} className="matchup">
+                                      {renderSlot(m, m.p1Id, m.winnerId === m.p1Id, 'p1Id', col.roundIdx)}
+                                      {renderSlot(m, m.p2Id, m.winnerId === m.p2Id, 'p2Id', col.roundIdx)}
+                                  </div>
+                              ))}
+                          </div>
+                      ))}
+                  </div>
+              </div>
+          );
+      }
+
+
+      // ------------------------------------ Tournament Logic ------------------------------------
+
+      function propagateWinners(bracket) {
+        const b = structuredClone(bracket);
+        for (let r = 0; r < b.rounds.length - 1; r++) {
+          const cur = b.rounds[r].matches;
+          const nxt = b.rounds[r + 1].matches;
+          for (let i = 0; i < nxt.length; i++) {
+            const a = cur[2 * i];
+            const c = cur[2 * i + 1];
+            nxt[i].p1Id = a ? (a.winnerId || null) : null;
+            nxt[i].p2Id = c ? (c.winnerId || null) : null;
+
+            if (nxt[i].winnerId && nxt[i].winnerId !== nxt[i].p1Id && nxt[i].winnerId !== nxt[i].p2Id) {
+              nxt[i].winnerId = null;
+              nxt[i].award = null;
+            }
+
+            if (!nxt[i].p1Id && !nxt[i].p2Id) {
+              nxt[i].winnerId = null;
+            }
+          }
+        }
+        return b;
+      }
+
+      function extractGoldStands(bracket) {
+        if (!bracket?.rounds || bracket.rounds.length < 2) return [];
+        const semi = bracket.rounds[bracket.rounds.length - 2];
+        const ids = semi.matches.flatMap((m) => [m.p1Id, m.p2Id]).filter(Boolean);
+        return Array.from(new Set(ids));
+      }
+
+      function buildRegionalBracket(test, students, instrumentFilter, size) {
+          const pool = instrumentFilter
+            ? students.filter(s => s.instrument === instrumentFilter)
+            : students;
+
+          const entries = Object.entries(test?.scores || {})
+            .filter(([, sc]) => sc !== null && sc !== "" && Number(sc) >= 8.5)
+            .map(([studentId, sc]) => ({ studentId, score: Number(sc), instrument: students.find(s=>s.id===studentId)?.instrument }))
+            .filter(e => pool.some(s => s.id === e.studentId))
+            .sort((a, b) => b.score - a.score);
+
+          const instGroups = {};
+          entries.forEach(e => {
+              if (!instGroups[e.instrument]) instGroups[e.instrument] = [];
+              instGroups[e.instrument].push(e);
+          });
+
+          const regions = [[], [], [], []];
+          const keys = Object.keys(instGroups).sort((a,b) => instGroups[b].length - instGroups[a].length);
+
+          keys.forEach(k => {
+              instGroups[k].forEach(e => {
+                  let min = 999;
+                  let minIdx = 0;
+                  for(let i=0; i<4; i++) {
+                     if (regions[i].length < min) { min = regions[i].length; minIdx = i; }
+                  }
+                  regions[minIdx].push(e);
+              });
+          });
+
+          regions.forEach(r => r.sort((a,b) => b.score - a.score));
+
+          const target = size / 4;
+          regions.forEach(r => {
+              while(r.length < target) r.push(null);
+          });
+
+          function getPairs(reg) {
+              const matches = [];
+              const pairs = seededSlotOrder(target);
+              for(let i=0; i<pairs.length; i+=2) {
+                  const p1 = reg[pairs[i]-1]?.studentId || null;
+                  const p2 = reg[pairs[i+1]-1]?.studentId || null;
+                  matches.push({ id: uid(), p1Id: p1, p2Id: p2, winnerId: null, award: null });
+              }
+              return matches;
+          }
+
+          const round1 = [ ...getPairs(regions[0]), ...getPairs(regions[1]), ...getPairs(regions[2]), ...getPairs(regions[3]) ];
+          const rounds = [{ name: roundLabel(size), matches: round1 }];
+
+          let participants = size / 2;
+          while (participants >= 2) {
+            if (participants === 1) break;
+            const matchCount = participants / 2;
+            const matches = Array.from({ length: matchCount }, () => ({
+              id: uid(), p1Id: null, p2Id: null, winnerId: null, award: null,
+            }));
+            rounds.push({ name: roundLabel(participants), matches });
+            participants = participants / 2;
+          }
+
+          const bracket = { size, rounds };
+          const finalBracket = propagateWinners(bracket);
+
+          const seedsById = {};
+          entries.forEach((e, idx) => seedsById[e.studentId] = idx + 1);
+
+          return { bracket: finalBracket, seedsById };
+      }
+
+
+      function Tournaments({ state, setState, isAdmin }) {
+        const [selectedTestId, setSelectedTestId] = useState("");
+        const [selectedInstrument, setSelectedInstrument] = useState("");
+        const [size, setSize] = useState(64);
+        const [date, setDate] = useState(todayISO());
+        const [name, setName] = useState("Band Madness");
+        const [fullscreenTournamentId, setFullscreenTournamentId] = useState(null);
+        
+        const audioRef = useRef({});
+
+        useEffect(() => {
+          const make = (src) => {
+            const a = new Audio(src);
+            a.preload = "auto";
+            a.volume = clamp(Number(state.settings?.volume ?? 0.7), 0, 1);
+            return a;
+          };
+          audioRef.current = {
+            tournamentStart: make(SOUND_FILES.tournamentStart),
+            betweenRoundsA: make(SOUND_FILES.betweenRoundsA),
+            betweenRoundsB: make(SOUND_FILES.betweenRoundsB),
+            victory: make(SOUND_FILES.victory),
+            deepRun: make(SOUND_FILES.deepRun),
+          };
+        }, []);
+
+        function playSound(key) {
+          if (!state.settings?.soundEnabled) return;
+          const a = audioRef.current?.[key];
+          if (!a) return;
+          try { a.currentTime = 0; a.play(); } catch (_) {}
+        }
+
+        const tests = useMemo(() => {
+          return [...(state.chairTests || [])].filter(t => !t.isArchived).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+        }, [state.chairTests]);
+
+        useEffect(() => {
+          if (!selectedTestId && tests.length) setSelectedTestId(tests[0].id);
+        }, [tests]);
+
+        function createTournament() {
+          const test = (state.chairTests || []).find((t) => t.id === selectedTestId);
+          if (!test) {
+            alert("Select a Chair Test to seed from.");
+            return;
+          }
+          
+          const { bracket, seedsById } = buildRegionalBracket(test, state.students, selectedInstrument, size);
+
+          const t = {
+            id: uid(),
+            date,
+            name: name?.trim() || "Band Madness",
+            testId: test.id,
+            instrument: selectedInstrument || "All",
+            size: clamp(Number(size || 64), 8, 64),
+            seedsById,
+            bracket,
+            championId: null,
+            championName: null, 
+            goldStands: extractGoldStands(bracket),
+            isArchived: false
+          };
+
+          setState((prev) => ({ ...prev, tournaments: [t, ...(prev.tournaments || [])] }));
+          playSound("tournamentStart");
+        }
+
+        function archiveTournament(tournamentId) {
+            if(!confirm("Send to Archives? You can restore it later.")) return;
+            setState(prev => ({
+                ...prev,
+                tournaments: prev.tournaments.map(t => t.id === tournamentId ? { ...t, isArchived: true } : t)
+            }));
+        }
+
+        function deleteTournament(tournamentId) {
+            if(!confirm("Permanently delete this bracket? This cannot be undone.")) return;
+            setState(prev => ({
+                ...prev,
+                tournaments: prev.tournaments.filter(t => t.id !== tournamentId)
+            }));
+        }
+
+        function reseedTournament(tournamentId) {
+            if (!confirm("Are you sure you want to reseed? This will completely wipe this bracket's progress and re-pull the 8.5+ scores from the Chair Test.")) return;
+            setState((prev) => {
+                const t = prev.tournaments.find((x) => x.id === tournamentId);
+                const test = prev.chairTests.find((x) => x.id === t.testId);
+                if (!test) return prev;
+                const { bracket, seedsById } = buildRegionalBracket(test, prev.students, t.instrument === "All" ? "" : t.instrument, t.size);
+                return {
+                    ...prev,
+                    tournaments: prev.tournaments.map((x) => 
+                        x.id === tournamentId ? { ...x, bracket, seedsById, championId: null, championName: null, goldStands: [] } : x
+                    )
+                };
+            });
+        }
+
+        function updateMatchPlayer(tournamentId, matchId, slotKey, newPlayerId) {
+            setState((prev) => {
+                const t = prev.tournaments.find((x) => x.id === tournamentId);
+                if (!t) return prev;
+                const b = structuredClone(t.bracket);
+                const match = b.rounds[0].matches.find((m) => m.id === matchId);
+                if (match) {
+                    match[slotKey] = newPlayerId || null;
+                    if (match.winnerId && match.winnerId !== match.p1Id && match.winnerId !== match.p2Id) {
+                        match.winnerId = null;
+                        match.award = null;
+                    }
+                }
+                const newB = propagateWinners(b);
+                const updatedTournament = { ...t, bracket: newB, goldStands: extractGoldStands(newB) };
+                return {
+                    ...prev,
+                    tournaments: prev.tournaments.map((x) => x.id === tournamentId ? updatedTournament : x)
+                };
+            });
+        }
+
+        function awardForMatch({ tournament, roundIndex, winnerId, loserId }) {
+          const base = Number(state.settings?.bucksPerRound ?? 10) * (roundIndex + 1);
+          const bonusPerSeed = Number(state.settings?.underdogBonusPerSeed ?? 0);
+          let bonus = 0;
+          const wSeed = tournament.seedsById?.[winnerId] ?? null;
+          const lSeed = tournament.seedsById?.[loserId] ?? null;
+          if (bonusPerSeed > 0 && wSeed && lSeed && wSeed > lSeed) {
+            bonus = (wSeed - lSeed) * bonusPerSeed;
+          }
+          return Math.max(0, Math.round((base + bonus) * 10) / 10);
+        }
+
+        function roundIsComplete(bracket, roundIndex) {
+          const round = bracket?.rounds?.[roundIndex];
+          if (!round) return false;
+          return round.matches.every((m) => {
+            if (!m.p1Id && !m.p2Id) return true;
+            if (m.p1Id && !m.p2Id) return !!m.winnerId; 
+            if (!m.p1Id && m.p2Id) return !!m.winnerId; 
+            return !!m.winnerId;
+          });
+        }
+
+        function setWinner(tournamentId, matchId, winnerId) {
+          setState((prev) => {
+            const t = (prev.tournaments || []).find((x) => x.id === tournamentId);
+            if (!t) return prev;
+
+            const before = t.bracket;
+            const b = structuredClone(before);
+
+            let roundIndex = -1;
+            let match = null;
+
+            for (let r = 0; r < b.rounds.length; r++) {
+              const round = b.rounds[r];
+              const found = round.matches.find((m) => m.id === matchId);
+              if (found) {
+                roundIndex = r;
+                match = found;
+                break;
+              }
+            }
+            if (!match) return prev;
+            if (match.winnerId === winnerId) return prev; 
+
+            const oldWinner = match.winnerId || null;
+            const oldAward = (match.award && match.award.winnerId === oldWinner) ? Number(match.award.amount || 0) : 0;
+
+            let students = prev.students || [];
+            if (oldWinner && oldAward > 0) {
+              students = students.map((s) => (s.id === oldWinner ? { ...s, bandBucks: Math.max(0, (s.bandBucks || 0) - oldAward) } : s));
+            }
+
+            match.winnerId = winnerId;
+            const p1 = match.p1Id;
+            const p2 = match.p2Id;
+            const loserId = (winnerId === p1) ? p2 : (winnerId === p2 ? p1 : null);
+
+            const isBye = (!!winnerId && (!p1 || !p2));
+            const canAward = !isBye || !!(prev.settings?.awardOnBye);
+            const awardAmt = (canAward && loserId) ? awardForMatch({ tournament: t, roundIndex, winnerId, loserId }) : 0;
+            match.award = awardAmt > 0 ? { winnerId, amount: awardAmt } : null;
+
+            if (winnerId && awardAmt > 0) {
+              students = students.map((s) => (s.id === winnerId ? { ...s, bandBucks: (s.bandBucks || 0) + awardAmt } : s));
+            }
+
+            const wasComplete = roundIsComplete(before, roundIndex);
+            const newB = propagateWinners(b);
+            const nowComplete = roundIsComplete(newB, roundIndex);
+            const isFinalRound = roundIndex === newB.rounds.length - 1;
+
+            const finalMatch = newB.rounds[newB.rounds.length - 1].matches[0];
+            const newChamp = finalMatch?.winnerId || null;
+            const becameChampion = !!newChamp && !t.championId;
+
+            const newChampName = newChamp ? (students.find(s => s.id === newChamp)?.name || "Unknown") : null;
+
+            const winnerSeed = t.seedsById?.[winnerId] ?? null;
+            const underdog = winnerSeed && winnerSeed > (t.size / 2);
+            const lateRound = newB.rounds[roundIndex]?.name === "Elite Eight" || newB.rounds[roundIndex]?.name === "The Final Four";
+
+            const updatedTournament = {
+              ...t,
+              bracket: newB,
+              goldStands: extractGoldStands(newB),
+              championId: newChamp,
+              championName: newChampName
+            };
+
+            const next = {
+              ...prev,
+              students,
+              tournaments: (prev.tournaments || []).map((x) => (x.id === tournamentId ? updatedTournament : x)),
+            };
+
+            const settingsSnap = prev.settings || {};
+            setTimeout(() => {
+              if (underdog && lateRound) playSound("deepRun");
+              if (nowComplete && !wasComplete && !isFinalRound) {
+                const key = settingsSnap.betweenRoundsTheme || "betweenRoundsA";
+                playSound(key);
+              }
+              if (becameChampion) playSound("victory");
+            }, 0);
+
+            return next;
+          });
+        }
+
+        const activeTournaments = state.tournaments.filter(t => !t.isArchived);
+
+        return (
+          <div className="space-y-4">
+            {isAdmin && (
+                <Card title="Start New Band Madness" actions={null}>
+                  <div className="grid grid-cols-1 md:grid-cols-6 gap-2">
+                    <Select value={selectedTestId} onChange={(e) => setSelectedTestId(e.target.value)}>
+                      <option value="">Seed from Chair Test…</option>
+                      {tests.map((t) => (
+                        <option key={t.id} value={t.id}>{t.date} — {t.name}</option>
+                      ))}
+                    </Select>
+                    <Select value={selectedInstrument} onChange={(e) => setSelectedInstrument(e.target.value)}>
+                      <option value="">All Instruments</option>
+                      {INSTRUMENTS.map((i) => (
+                        <option key={i} value={i}>{i}</option>
+                      ))}
+                    </Select>
+                    <Select value={String(size)} onChange={(e) => setSize(Number(e.target.value))}>
+                      {TOURNAMENT_SIZES.map((n) => (
+                        <option key={n} value={String(n)}>{n}-Seed</option>
+                      ))}
+                    </Select>
+                    <Input placeholder="Tournament name" value={name} onChange={(e) => setName(e.target.value)} />
+                    <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+                    <div className="flex items-center gap-2">
+                      <Button onClick={createTournament} className="bg-orange-600 text-white border-orange-600 hover:bg-orange-700 w-full font-bold">Auto Seed & Create</Button>
+                    </div>
+                  </div>
+                  <p className="text-xs text-gray-500 mt-2">
+                    * Note: Auto-Seed automatically pulls students who scored <strong>8.5 or higher</strong>, groups them by section, and evenly distributes them across the 4 Regions (No Cap, Aura, Vibe Check, Goated) to prevent early matchups between the same instruments. You can manually fill empty slots later if you desire.
+                  </p>
+                </Card>
+            )}
+
+            {activeTournaments.map((t) => {
+              const isFullscreen = fullscreenTournamentId === t.id;
+
+              return (
+                <div key={t.id} className={isFullscreen ? "fullscreen-overlay" : "relative mt-8 bg-white border shadow-sm rounded-2xl overflow-hidden"}>
+                  <div className="w-full bg-gradient-to-br from-[#000000] to-[#1a1a1a] text-white p-4 flex items-center justify-center gap-4 border-b-4 border-orange-500">
+                      <LogoSVG />
+                      <div className="text-center">
+                          <h1 className="text-3xl italic font-black uppercase tracking-wider text-shadow-md text-orange-500">{t.name}</h1>
+                          <p className="text-white font-bold tracking-wide uppercase">{t.instrument === "All" ? "Fairview Yellowjackets" : `${t.instrument} Yellowjackets`}</p>
+                      </div>
+                  </div>
+
+                  <div className="bg-white p-4 border-b flex flex-wrap gap-2 items-center justify-between no-print">
+                     <div className="text-sm font-semibold">
+                         {t.date} • {t.size}-Seed Bracket
+                     </div>
+                     <div className="flex gap-2">
+                         {isAdmin && <Button onClick={() => archiveTournament(t.id)} className="font-bold border-yellow-600 text-yellow-700 bg-yellow-50 hover:bg-yellow-100">📁 Archive</Button>}
+                         {isAdmin && <Button onClick={() => deleteTournament(t.id)} className="font-bold border-red-600 text-red-700 bg-red-50 hover:bg-red-100">🗑️ Delete</Button>}
+                         {isAdmin && <Button onClick={() => reseedTournament(t.id)} className="font-bold border-orange-600 text-orange-700 bg-orange-50 hover:bg-orange-100">🔄 Reseed Tournament</Button>}
+                         <Button 
+                             onClick={() => setFullscreenTournamentId(isFullscreen ? null : t.id)} 
+                             className="font-bold border-black text-black bg-gray-100 hover:bg-gray-200"
+                         >
+                             {isFullscreen ? "↙️ Exit Full Screen" : "📺 Full Screen"}
+                         </Button>
+                         <Button onClick={() => window.print()} className="font-bold border-orange-600 text-orange-700 bg-orange-50 hover:bg-orange-100">🖨️ Print Full Bracket</Button>
+                     </div>
+                  </div>
+
+                  <div className="bracket-scroll-container">
+                      <BracketView
+                        tournament={t}
+                        students={state.students}
+                        readOnly={!isAdmin}
+                        onSetWinner={(matchId, winnerId) => setWinner(t.id, matchId, winnerId)}
+                        onUpdatePlayer={(matchId, slotKey, newPlayerId) => updateMatchPlayer(t.id, matchId, slotKey, newPlayerId)}
+                      />
+                  </div>
+
+                  {isAdmin && (
+                      <div className="flex flex-wrap justify-center items-center gap-3 p-4 bg-gray-50 border-t border-gray-200 no-print">
+                          <span className="text-xs font-bold text-gray-500 uppercase tracking-wider mr-2">Soundboard</span>
+                          <Button onClick={() => playSound("tournamentStart")} className="text-xs bg-white border-gray-300 shadow-sm hover:bg-gray-100">🔊 SportsCenter Start</Button>
+                          <Button onClick={() => playSound("betweenRoundsA")} className="text-xs bg-white border-gray-300 shadow-sm hover:bg-gray-100">🔊 NBA on ESPN</Button>
+                          <Button onClick={() => playSound("betweenRoundsB")} className="text-xs bg-white border-gray-300 shadow-sm hover:bg-gray-100">🔊 ESPN Theme</Button>
+                          <Button onClick={() => playSound("deepRun")} className="text-xs bg-white border-gray-300 shadow-sm hover:bg-gray-100">🔊 Deep Run</Button>
+                          <Button onClick={() => playSound("victory")} className="text-xs bg-white border-gray-300 shadow-sm hover:bg-gray-100">🔊 Victory Chime</Button>
+                      </div>
+                  )}
+                </div>
+              );
+            })}
+            
+            {activeTournaments.length === 0 && !isAdmin && (
+                <p className="text-gray-500 text-center py-10 italic">No active tournaments currently live. Await the next battle!</p>
+            )}
+          </div>
+        );
+      }
+
+      // ------------------------------------ Section Points ------------------------------------
+      function SectionPoints({ state, setState }) {
+        function add(section, delta) {
+          setState((prev) => ({
+            ...prev,
+            sectionPoints: { ...prev.sectionPoints, [section]: Math.max(0, (prev.sectionPoints[section] || 0) + delta) },
+          }));
+        }
+
+        function resetAll() {
+          if (!confirm("Reset all section points to zero?")) return;
+          const cleared = {};
+          INSTRUMENTS.forEach((i) => (cleared[i] = 0));
+          setState((prev) => ({ ...prev, sectionPoints: cleared }));
+        }
+
+        return (
+          <Card
+            title="Section Points"
+            actions={<Button className="border-red-600 text-red-700 hover:bg-red-50" onClick={resetAll}>Reset</Button>}
+          >
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+              {INSTRUMENTS.map((i) => (
+                <div key={i} className="border rounded-xl p-3">
+                  <div className="font-semibold mb-1">{i}</div>
+                  <div className="text-2xl mb-2">{state.sectionPoints[i] || 0}</div>
+                  <div className="flex gap-2">
+                    <Button onClick={() => add(i, +1)}>+1</Button>
+                    <Button onClick={() => add(i, +5)}>+5</Button>
+                    <Button onClick={() => add(i, -1)}>-1</Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        );
+      }
+
+      function BackupRestore({ state, setState }) {
+        function downloadJSON() {
+          const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `data.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+        }
+
+        function onUpload(e) {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const text = String(reader.result || "{}");
+              const data = JSON.parse(text);
+              if (!data || typeof data !== "object") throw new Error("Invalid JSON");
+              setState(hydrateState(data));
+            } catch (err) {
+              alert("Failed to load backup: " + (err?.message || err));
+            }
+          };
+          reader.readAsText(file);
+        }
+
+        function clearAll() {
+          if (!confirm("Wipe all data? This cannot be undone.")) return;
+          setState(defaultState());
+        }
+
+        return (
+          <Card title="Backup / Restore / Cloud Sync" actions={null}>
+            <p className="text-sm text-gray-600 mb-4">
+                <strong>How to update the Public View on GitHub:</strong> Click "Export Cloud File" to download your data. Then, upload that exactly named <code>data.json</code> file to your GitHub repository. The public site will automatically fetch and display your newest changes!
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={downloadJSON} className="bg-green-600 text-white border-green-700 font-bold shadow-md hover:bg-green-700">
+                  ☁️ Export Cloud File (data.json)
+              </Button>
+              <label className="px-3 py-2 rounded-2xl shadow-sm border bg-white hover:bg-gray-50 cursor-pointer">
+                Restore from JSON
+                <input type="file" accept="application/json" className="hidden" onChange={onUpload} />
+              </label>
+              <Button className="border-red-600 text-red-700 hover:bg-red-50" onClick={clearAll}>Wipe All Local Data</Button>
+            </div>
+          </Card>
+        );
+      }
+
+      // ------------------------------------ App ------------------------------------
+      function App() {
+        const [state, setState] = usePersistentState();
+        
+        // --- The Divine Barrier (Admin vs Public) ---
+        const [isAdmin, setIsAdmin] = useState(false);
+        const [tab, setTab] = useState("Live Brackets");
+        
+        // --- Certificate Print Mode ---
+        const [printCertFor, setPrintCertFor] = useState(null);
+
+        useEffect(() => {
+            if (isAdmin && (tab === "Live Brackets" || tab === "Hall of Champions" || tab === "Public Chairs")) setTab("Tournaments");
+            if (!isAdmin && !["Live Brackets", "Hall of Champions", "Public Chairs"].includes(tab)) setTab("Live Brackets");
+        }, [isAdmin]);
+
+        const adminTabs = ["Students", "Daily Grades", "Chair Tests", "Chairs", "Tournaments", "Archives", "Section Points", "Backup"];
+        const publicTabs = ["Live Brackets", "Public Chairs", "Hall of Champions"];
+        const tabs = isAdmin ? adminTabs : publicTabs;
+
+        function toggleAdmin() {
+            if (isAdmin) {
+                setIsAdmin(false);
+            } else {
+                const code = prompt("Enter Admin Passcode:");
+                if (code === "admin") {
+                    setIsAdmin(true);
+                } else if (code !== null) {
+                    alert("Incorrect passcode. Begone, mortal.");
+                }
+            }
+        }
+
+        // If rendering certificate, hijack entire view
+        if (printCertFor) {
+            return <CertificateView data={printCertFor} onCancel={() => setPrintCertFor(null)} />;
+        }
+
+        return (
+          <div className="min-h-screen text-gray-900 hide-on-cert-print">
+            <div className="max-w-7xl mx-auto px-4 py-6 space-y-4">
+              
+              <div className="flex items-center justify-between no-print mb-4 border-b border-gray-200 pb-4">
+                <div>
+                  <h1 className="text-3xl font-black text-black tracking-tight">
+                      Fairview Yellowjackets <span className="text-orange-500 font-light">| Tracker</span>
+                  </h1>
+                  <div className="text-sm font-semibold text-gray-500 flex items-center gap-2 mt-1">
+                      {isAdmin ? "🛠️ Teacher Admin Mode" : "👀 Public Spectator Mode"}
+                  </div>
+                </div>
+                <div>
+                    <Button 
+                        onClick={toggleAdmin} 
+                        className={isAdmin ? "bg-red-50 text-red-600 border-red-200 hover:bg-red-100" : "bg-orange-50 text-orange-600 border-orange-200 hover:bg-orange-100"}
+                    >
+                        {isAdmin ? "Logout Admin" : "Admin Login"}
+                    </Button>
+                </div>
+              </div>
+
+              <Tabs tabs={tabs} current={tab} onChange={setTab} />
+
+              {/* Admin Views */}
+              {isAdmin && tab === "Students" && <StudentsManager state={state} setState={setState} />}
+              {isAdmin && tab === "Daily Grades" && <DailyGrades state={state} setState={setState} />}
+              {isAdmin && tab === "Chair Tests" && <ChairTests state={state} setState={setState} />}
+              {isAdmin && tab === "Chairs" && <ChairsManager state={state} setState={setState} />}
+              {isAdmin && tab === "Archives" && <Archives state={state} setState={setState} />}
+              {isAdmin && tab === "Section Points" && <SectionPoints state={state} setState={setState} />}
+              {isAdmin && tab === "Backup" && <BackupRestore state={state} setState={setState} />}
+              
+              {/* Shared/Public Views */}
+              {(tab === "Tournaments" || tab === "Live Brackets") && <Tournaments state={state} setState={setState} isAdmin={isAdmin} />}
+              {tab === "Public Chairs" && <PublicChairs state={state} />}
+              {tab === "Hall of Champions" && <HallOfChampions state={state} onPrintCert={setPrintCertFor} />}
+
+            </div>
+          </div>
+        );
+      }
+
+      const root = ReactDOM.createRoot(document.getElementById('root'));
+      root.render(<App />);
+    </script>
+  </body>
+</html>
